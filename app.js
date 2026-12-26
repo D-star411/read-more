@@ -24,12 +24,13 @@ const recap = document.createElement('div'); recap.className = 'shot'; recap.inn
 const RECAP = ['door', 'office', 'night', 'rain', 'chai', 'hands'];
 
 function load(n) {
-  const p = P[n]; if (!p || p.on) return; p.on = true; p.img.src = `assets/${n}.webp`; p.v.preload = 'auto'; p.v.src = `assets/${n}.mp4`; p.v.load();
+  const p = P[n]; if (!p || p.on) return; p.on = true; const id = p.id = {}, v = p.v; if (!p.img.src) pic(p.img, `assets/${n}.webp`);
+  film(`assets/${n}.mp4`).then(src => { if (p.id !== id) return; v.preload = 'auto'; v.src = src; v.load(); if (!p.go) return; v.currentTime = p.go.from; v.playbackRate = p.go.rate; paused ? playing.push(v) : v.play().catch(() => {}); });   // if its scene has already begun, it starts at once
 }
-function free(n) { const p = P[n]; if (!p.on) return; p.on = false; p.v.pause(); p.v.classList.remove('live'); p.v.removeAttribute('src'); p.v.load(); }   // phones can hold only a few films at once
+function free(n) { const p = P[n]; if (!p.on) return; p.on = false; p.id = p.go = null; p.v.pause(); p.v.classList.remove('live'); p.v.removeAttribute('src'); p.v.load(); }   // phones can hold only a few films at once
 const ahead = n => NAMES.slice(NAMES.indexOf(n) + 1, NAMES.indexOf(n) + 4).forEach(load);
 const canPlay = (n, max = 5) => { load(n); const v = P[n].v; return v.readyState > 2 ? wait(0) : Promise.race([new Promise(r => v.addEventListener('canplay', r, { once: true })), wait(max)]); };
-function roll(n, rate = 1, from = 0) { const v = P[n].v; if (from || v.currentTime > .05) v.currentTime = from; v.playbackRate = rate; v.play().catch(() => {}); }
+function roll(n, rate = 1, from = 0) { const v = P[n].v; P[n].go = { rate, from }; if (!v.src) return; if (from || v.currentTime > .05) v.currentTime = from; v.playbackRate = rate; v.play().catch(() => {}); }
 
 /* the two big moments: if a weak phone falls behind the song, the picture catches up */
 async function onSong(n, songT, clipT) {
@@ -42,7 +43,7 @@ let top_ = null, z = 1;
 async function cut(n, { how, dur = 1.4, rate = 1, push = 1.07, len = 14, from = 0, origin = '50% 45%', delay = 0 } = {}) {
   await canPlay(n); const p = P[n], old = top_; p.el.style.zIndex = ++z; p.el.classList.add('on'); p.el.style.clipPath = ''; gsap.set(p.el, { opacity: 1 }); top_ = n;
   gsap.set(p.box, { transformOrigin: origin }); if (!calm) gsap.fromTo(p.box, { scale: 1 }, { scale: push, duration: len, ease: 'sine.inOut' });
-  const amb = $('#ambient'); amb.style.backgroundImage = `url(assets/${n}.webp)`; amb.style.opacity = 1;
+  const amb = $('#ambient'); amb.style.backgroundImage = `url(${CDN}assets/${n}.webp)`; amb.style.opacity = 1;
   if (delay) gsap.delayedCall(delay, () => roll(n, rate, from)); else roll(n, rate, from); ahead(n);
   const done = () => { if (old && old !== n) { P[old].el.classList.remove('on'); free(old); } recap.classList.remove('on'); };
   if (how === 'slit') { slit(p.el, dur, true); gsap.delayedCall(dur, done); } else if (how === 'fade') { gsap.fromTo(p.el, { opacity: 0 }, { opacity: 1, duration: dur }); gsap.delayedCall(dur, done); } else requestAnimationFrame(done);
@@ -245,7 +246,7 @@ const FILM = [
   /* 14 - the dream: the other door */
   ['home', async () => {
     song(159.400, { level: 1 }); await at(159.55); FX.wipe(); cut('home', { len: 13, push: 1.03, origin: '30% 45%' }); gsap.set(dark, { opacity: 0 }); FX.ambient('jacaranda'); FX.shower('jacaranda', 24); await at(160.57); say('The same kind of evening.'); await at(163.300); say('Another door.'); await at(166.300); say('This time, we go in together.'); await at(171); unsay(.4);
-    const box = recap.firstChild; box.innerHTML = RECAP.map(n => `<img alt="" src="assets/r_${n}.webp" style="opacity:0">`).join(''); const pics = [...box.children]; await at(171.50); FX.ambient(null); FX.wipe(); recap.style.zIndex = ++z; recap.classList.add('on');
+    const box = recap.firstChild; box.innerHTML = RECAP.map(n => `<img alt="" src="${CDN}assets/r_${n}.webp" style="opacity:0">`).join(''); const pics = [...box.children]; await at(171.50); FX.ambient(null); FX.wipe(); recap.style.zIndex = ++z; recap.classList.add('on');
     for (let i = 0; i < 6; i++) { await at(171.55 + i * 1.500); pics.forEach((p, k) => { p.style.opacity = k === i ? 1 : 0; }); if (!calm) gsap.fromTo(pics[i], { scale: 1.12 }, { scale: 1, duration: 1.800, ease: 'power2.out' }); Sound.sfx('whoosh', { vol: .5 }); }
     await at(179.900); slit(recap, .75, false); closeRecap(); await at(180.570); await wait(2.400);
   }],
@@ -262,7 +263,7 @@ async function run(i) {
   for (; i < FILM.length; i++) { if (i < FILM.length - 1) store.set(i); window.chapter = i; await FILM[i][1](); }
 }
 function start(i) {
-  if (window.started) return; window.started = true; const t0 = gsap.globalTimeline; Sound.unlock(() => t0.time()); Sound.rest(); buzz(20); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
+  if (window.started) return; window.started = true; const t0 = gsap.globalTimeline; Sound.unlock(() => t0.time()); buzz(20); try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
   const g = $('#gate'); g.style.background = 'none'; gsap.to(g.querySelectorAll('h1,p,button'), { autoAlpha: 0, duration: .4 }); gsap.to('#slit', { scaleX: 5, scaleY: 2.300, opacity: 0, duration: i ? .5 : 1.300, ease: 'power3.in' }); gsap.delayedCall(1.400, () => { g.remove(); }); gsap.to('#pause', { autoAlpha: 1, duration: .5, delay: 1.500 });
   if (i) gsap.set(dark, { opacity: 1 }); wait(i ? .7 : 0).then(() => run(i)).catch(e => { console.error(e); });
 }
@@ -282,9 +283,10 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 /* loading draws the line of light; the film opens when the first scene and the song are in */
 (async () => {
   const slitEl = $('#slit'); let n = 0; const step = () => { n++; gsap.to(slitEl, { scaleY: .08 + .92 * n / 7, duration: .8, ease: 'power2.out' }); };
-  const at0 = +(new URLSearchParams(location.search).get('ch') || 0), saved = store.get(); load('door'); load('pack');
-  const vid = new Promise(r => { const v = P.door.v; v.readyState > 2 ? r() : v.addEventListener('canplay', r, { once: true }); v.addEventListener('error', r, { once: true }); setTimeout(r, 15000); }).then(step);
+  const at0 = +(new URLSearchParams(location.search).get('ch') || 0), saved = store.get(); load('door');
+  const vid = Promise.race([film('assets/door.mp4'), new Promise(r => setTimeout(r, 25000))]).then(step);
   await Promise.all([Promise.race([Sound.first(step), new Promise(r => setTimeout(r, 25000))]), vid, document.fonts.ready.then(step)]);
-  $('#gate').classList.add('ready'); const o = $('#open'); o.disabled = false; o.onclick = () => start(at0);
+  $('#gate').classList.add('ready'); Sound.rest(); fetchAll(NAMES.map(n => `assets/${n}.mp4`)).then(() => RECAP.forEach(n => { new Image().src = `${CDN}assets/r_${n}.webp`; }));   // the rest follows in story order
+   const o = $('#open'); o.disabled = false; o.onclick = () => start(at0);
   if (saved > 1 && saved < FILM.length) { const r = $('#resume'); r.hidden = false; r.onclick = () => start(saved); }
 })();

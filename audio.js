@@ -9,7 +9,7 @@ const Sound = (() => {
   let ctx, master, duck, shelf, echo, cur = null, muted = false, ambs = {}, wantAmb = null, film = () => 0;
   /* decoded at 32 kHz: a third less memory on her phone, no difference to the ear */
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, dec = Off && (() => { try { return new Off(2, 32000, 32000); } catch (e) { return new Off(2, 44100, 44100); } })();
-  const get = n => fetch(`assets/${n}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); });
+  const get = n => grab(`assets/${n}.mp3`, 'arrayBuffer');
   const one = n => !dec ? Promise.resolve() : get(n).catch(() => get(n)).then(b => new Promise(res => dec.decodeAudioData(b, a => { buf[n] = a; res(); }, res))).catch(() => {}).then(() => {
     if (ctx && cur && !cur.s && cur.f.n === n) join(.8);           // on a slow line the song joins at the right place as soon as it is here
     if (wantAmb && 'a_' + wantAmb[0] === n) amb(...wantAmb);
