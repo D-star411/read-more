@@ -31,6 +31,12 @@ const ahead = n => NAMES.slice(NAMES.indexOf(n) + 1, NAMES.indexOf(n) + 4).forEa
 const canPlay = (n, max = 5) => { load(n); const v = P[n].v; return v.readyState > 2 ? wait(0) : Promise.race([new Promise(r => v.addEventListener('canplay', r, { once: true })), wait(max)]); };
 function roll(n, rate = 1, from = 0) { const v = P[n].v; if (from || v.currentTime > .05) v.currentTime = from; v.playbackRate = rate; v.play().catch(() => {}); }
 
+/* the two big moments: if a weak phone falls behind the song, the picture catches up */
+async function onSong(n, songT, clipT) {
+  const v = P[n].v; for (let i = 0; i < 26; i++) { await wait(.3); const p = Sound.pos(); if (p === null || !P[n].on) return; const want = clipT + p - songT; if (want > .3 && want < v.duration - .5 && want - v.currentTime > .3) v.currentTime = want + .1; if (v.paused && !v.ended) v.play().catch(() => {}); }
+}
+const whole = async (n, max = 9) => { load(n); const v = P[n].v; for (let i = 0; i < max * 4; i++) { if (v.buffered.length && v.buffered.end(v.buffered.length - 1) > v.duration - .3) return; await wait(.25); } };
+
 let top_ = null, z = 1;
 /* hard cut by default; 'slit' opens like a door, 'fade' melts. push = how far the camera moves in */
 async function cut(n, { how, dur = 1.4, rate = 1, push = 1.07, len = 14, from = 0, origin = '50% 45%', delay = 0 } = {}) {
@@ -212,7 +218,7 @@ const FILM = [
   /* 11 - the dream: yes */
   ['city', async () => {
     await canPlay('city'); Sound.amb('night', .5); clock.innerHTML = '<span>2:47 am</span>'; show(clock, 1, .5); await wait(1.500); Sound.sfx('buzz'); buzz(120); await wait(.7); show(clock, 0, .5);
-    Sound.play(44.900, { level: .55, fade: .8 }); cut('city', { len: 13, push: 1.05, origin: '60% 45%' }); dim(0, .6); await at(45.900); memo('', 'Abbu said yes.', { who: 'her', time: '2:47 am', hold: 5.200 }); buzz(60); await at(48.42); Sound.level(1.120, .15); Sound.sfx('finale', { vol: .8, delay: .1 });
+    Sound.play(44.900, { level: .55, fade: .8 }); cut('city', { len: 13, push: 1.05, origin: '60% 45%' }); onSong('city', 48.400, 3.400); dim(0, .6); await at(45.900); memo('', 'Abbu said yes.', { who: 'her', time: '2:47 am', hold: 5.200 }); buzz(60); await at(48.42); Sound.level(1.120, .15); Sound.sfx('finale', { vol: .8, delay: .1 });
     await at(51.57); memo('First review:', '★★★★★', { hold: 5 }); [[.25, .24], [.74, .2], [.48, .3]].forEach(([x, y], i) => FX.firework(FX.W * x, FX.H * y, { delay: i * .75, k: .6, kind: ['willow', 'peony', 'heart'][i], col: ['#ffcf5c', '#ffe9b8', '#ff5470'][i], from: FX.H * .55 }));
     say('That night, the whole city stayed awake with me.'); await at(54.57); [[.7, .26], [.3, .3], [.5, .2]].forEach(([x, y], i) => FX.firework(FX.W * x, FX.H * y, { delay: i * .75, k: .6, from: FX.H * .55 })); await at(57.400); unsay(); Sound.stop(1.300, true); Sound.amb(null); await dim(1, 1);
   }],
@@ -232,8 +238,8 @@ const FILM = [
       gsap.timeline().to(b, { rotationX: 90, duration: .2, ease: 'power2.in' }).add(() => { b.className = 'b yes'; b.innerHTML = `Qubool hai.<time>${t}</time>`; b.disabled = true; }).to(b, { rotationX: 0, duration: .5, ease: 'back.out(1.800)' });
       FX.burst('ivory', r.x + r.width + 12 - s.x, r.y + r.height / 2 - s.y, 6 + me * 5, 170); if (n === 3) done();
     })));
-    await wait(1.900); Sound.amb(null); Sound.play(137.900, { level: 1.600, fade: .8 }); await at(139.500); const beam = $('#beam'); gsap.set(beam, { autoAlpha: 1, rotation: 0, opacity: 1 }); gsap.fromTo(beam, { scaleX: 0 }, { scaleX: 1, duration: .9, ease: 'power3.inOut' }); show('#chat', 0, .9); gsap.to(dark, { opacity: 0, duration: .1 });
-    await at(140.450); gsap.to(beam, { rotation: 90, duration: 1, ease: 'power3.inOut' }); await at(141.350); cut('curtain', { how: 'slit', dur: 1.300, delay: .75, push: 1.14, len: 17, origin: '50% 52%' }); gsap.to(beam, { opacity: 0, scaleY: 9, duration: 1, delay: .3 });
+    await Promise.all([wait(1.900), whole('curtain')]); Sound.amb(null); Sound.play(137.900, { level: 1.600, fade: .8 }); await at(139.500); const beam = $('#beam'); gsap.set(beam, { autoAlpha: 1, rotation: 0, opacity: 1 }); gsap.fromTo(beam, { scaleX: 0 }, { scaleX: 1, duration: .9, ease: 'power3.inOut' }); show('#chat', 0, .9); gsap.to(dark, { opacity: 0, duration: .1 });
+    await at(140.450); gsap.to(beam, { rotation: 90, duration: 1, ease: 'power3.inOut' }); await at(141.350); cut('curtain', { how: 'slit', dur: 1.300, delay: .75, push: 1.14, len: 17, origin: '50% 52%' }); onSong('curtain', 144.500, 2.400); gsap.to(beam, { opacity: 0, scaleY: 9, duration: 1, delay: .3 });
     await at(144.42); gsap.set(beam, { autoAlpha: 0, scaleY: 1 }); Sound.level(1, .1); Sound.sfx('fabric'); FX.shower('ivory', 90); await at(146); FX.shower('blush', 26); await at(147.57); say('You and I, in one frame.', 'top'); await at(151.57); unsay(.4); memo('Design:', 'A slow zoom on the main photo.', { hold: 5.500 }); FX.ambient('ivory'); await at(159.400);
   }],
   /* 14 - the dream: the other door */
